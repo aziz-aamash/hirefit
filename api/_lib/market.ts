@@ -4,15 +4,20 @@
 
 import { ApiError, generateJson } from './gemini.js'
 
-export const ROLES: Record<string, { label: string; tags: string[] }> = {
-  frontend: { label: 'Frontend Developer', tags: ['frontend', 'react', 'javascript'] },
-  fullstack: { label: 'Full-Stack Developer', tags: ['full stack', 'fullstack', 'node'] },
-  backend: { label: 'Backend Developer', tags: ['backend', 'python', 'node'] },
-  mobile: { label: 'Mobile Developer', tags: ['react native', 'flutter', 'ios'] },
-  data: { label: 'Data Analyst', tags: ['data analyst', 'sql', 'analytics'] },
-  design: { label: 'UI/UX Designer', tags: ['product designer', 'ux', 'figma'] },
-  marketing: { label: 'Digital Marketer', tags: ['digital marketing', 'seo', 'marketing'] },
-  support: { label: 'Customer Support', tags: ['customer support', 'support'] },
+export const ROLES: Record<string, { label: string; tags: string[]; title: RegExp; exclude?: RegExp }> = {
+  frontend: { label: 'Frontend Developer', tags: ['frontend', 'react', 'javascript'], title: /front.?end|engineer|developer|\bui\b|web|react|javascript/i, exclude: DEV_EXCLUDE() },
+  fullstack: { label: 'Full-Stack Developer', tags: ['full stack', 'fullstack', 'node'], title: /full.?stack|engineer|developer|software|programmer|web/i, exclude: DEV_EXCLUDE() },
+  backend: { label: 'Backend Developer', tags: ['backend', 'python', 'node'], title: /back.?end|engineer|developer|software|platform|\bapi\b/i, exclude: DEV_EXCLUDE() },
+  mobile: { label: 'Mobile Developer', tags: ['react native', 'flutter', 'ios'], title: /mobile|ios|android|flutter|react native|engineer|developer/i, exclude: DEV_EXCLUDE() },
+  data: { label: 'Data Analyst', tags: ['data analyst', 'sql', 'analytics'], title: /data|analyst|analytics|\bbi\b|insight/i },
+  design: { label: 'UI/UX Designer', tags: ['product designer', 'ux', 'figma'], title: /design|\bux\b|\bui\b/i },
+  marketing: { label: 'Digital Marketer', tags: ['digital marketing', 'seo', 'marketing'], title: /marketing|seo|growth|content|social|ppc|campaign|brand/i },
+  support: { label: 'Customer Support', tags: ['customer support', 'support'], title: /support|customer|success|service|help/i },
+}
+
+// Developer roles: drop management, sales and recruiting posts that only mention the tech stack.
+function DEV_EXCLUDE() {
+  return /\b(manager|director|head of|vp|sales|account executive|recruit|marketing|designer)\b/i
 }
 
 export interface Job {
@@ -191,7 +196,13 @@ export async function getMarket(input: { role?: string; customRole?: string; job
     for (const j of await jobicy(tag)) if (!byId.has(j.id)) byId.set(j.id, j)
     if (byId.size >= 30) break
   }
-  const jobs = [...byId.values()].slice(0, 40)
+  let pool = [...byId.values()]
+  // Keep posts whose title actually fits the role, as long as enough remain.
+  if (preset) {
+    const fit = pool.filter((j) => preset.title.test(j.title) && !(preset.exclude && preset.exclude.test(j.title)))
+    if (fit.length >= 12) pool = fit
+  }
+  const jobs = pool.slice(0, 40)
   if (jobs.length < 5)
     throw new ApiError(404, `Only ${jobs.length} live remote job posts matched "${roleLabel}". Try a broader role, or paste a job description instead.`)
 
