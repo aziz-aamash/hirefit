@@ -119,7 +119,7 @@ async function extractSkills(texts: string[], role: string) {
   const joined = texts.map((t, i) => `--- JOB ${i + 1} ---\n${t.slice(0, 1800)}`).join('\n')
   const out = await generateJson<{ skills: { name: string; aliases: string[] }[] }>({
     system:
-      'You extract the concrete skills that employers ask for in job posts. Return 20 to 30 skills: technologies, tools, languages, frameworks, methods and a few specific professional skills (e.g. "Stakeholder communication"). Skip vague filler like "passion" or "team player". Merge duplicates and give the common spellings as aliases.',
+      'You extract the concrete skills that employers ask for in job posts. Return 20 to 30 skills: technologies, tools, languages, frameworks, methods and a few specific professional skills (e.g. "Stakeholder communication"). Skip vague filler like "passion" or "team player". Merge duplicates. Aliases must be other names for exactly the same skill: abbreviations and spellings only (e.g. "APM" for Application Performance Monitoring, "Postgres" for PostgreSQL, "K8s" for Kubernetes). Never use a broader or related everyday word as an alias (not "Monitoring", "Debugging", "Collaboration", "Testing", "Cloud").',
     parts: [{ text: `Target role: ${role}\n\n${joined}` }],
     schema: SKILLS_SCHEMA,
     temperature: 0.1,
@@ -127,6 +127,16 @@ async function extractSkills(texts: string[], role: string) {
   })
   return out.skills || []
 }
+
+// Everyday words that are too broad to count as a mention of a specific skill.
+const GENERIC = new Set(
+  'monitoring debugging observability collaboration communication teamwork testing design development cloud security data analytics analysis documentation leadership management api apis web frontend backend database databases devops automation integration performance scalability architecture coding programming engineering software problem solving problem-solving'.split(' '),
+)
+const cleanAliases = (name: string, aliases: string[] = []) =>
+  aliases.filter((a) => {
+    const v = a.trim().toLowerCase()
+    return v.length > 1 && v !== name.toLowerCase() && !GENERIC.has(v)
+  })
 
 function countSkills(skills: { name: string; aliases: string[] }[], texts: string[]): MarketSkill[] {
   const seen = new Set<string>()
@@ -138,9 +148,10 @@ function countSkills(skills: { name: string; aliases: string[] }[], texts: strin
       return true
     })
     .map((s) => {
-      const re = mentionRegex([s.name, ...(s.aliases || [])])
+      const aliases = cleanAliases(s.name, s.aliases)
+      const re = mentionRegex([s.name, ...aliases])
       const count = texts.filter((t) => re.test(t)).length
-      return { name: s.name, aliases: s.aliases || [], count, pct: Math.round((count / Math.max(1, texts.length)) * 100) }
+      return { name: s.name, aliases, count, pct: Math.round((count / Math.max(1, texts.length)) * 100) }
     })
     .filter((s) => s.count > 0)
     .sort((a, b) => b.count - a.count)
