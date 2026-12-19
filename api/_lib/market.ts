@@ -5,10 +5,10 @@
 import { ApiError, generateJson } from './gemini.js'
 
 export const ROLES: Record<string, { label: string; tags: string[]; title: RegExp; exclude?: RegExp }> = {
-  frontend: { label: 'Frontend Developer', tags: ['frontend', 'react', 'javascript'], title: /front.?end|engineer|developer|\bui\b|web|react|javascript/i, exclude: DEV_EXCLUDE() },
-  fullstack: { label: 'Full-Stack Developer', tags: ['full stack', 'fullstack', 'node'], title: /full.?stack|engineer|developer|software|programmer|web/i, exclude: DEV_EXCLUDE() },
-  backend: { label: 'Backend Developer', tags: ['backend', 'python', 'node'], title: /back.?end|engineer|developer|software|platform|\bapi\b/i, exclude: DEV_EXCLUDE() },
-  mobile: { label: 'Mobile Developer', tags: ['react native', 'flutter', 'ios'], title: /mobile|ios|android|flutter|react native|engineer|developer/i, exclude: DEV_EXCLUDE() },
+  frontend: { label: 'Frontend Developer', tags: ['frontend', 'react', 'javascript'], title: /front.?end|full.?stack|\bui\b|web|react|javascript|typescript|product engineer/i, exclude: DEV_EXCLUDE() },
+  fullstack: { label: 'Full-Stack Developer', tags: ['full stack', 'fullstack', 'node'], title: /full.?stack|software (engineer|developer)|web developer|product engineer|programmer/i, exclude: DEV_EXCLUDE() },
+  backend: { label: 'Backend Developer', tags: ['backend', 'python', 'node'], title: /back.?end|full.?stack|software (engineer|developer)|platform|\bapi\b|python|golang|java\b|node/i, exclude: DEV_EXCLUDE() },
+  mobile: { label: 'Mobile Developer', tags: ['react native', 'flutter', 'ios'], title: /mobile|\bios\b|android|flutter|react native|swift|kotlin/i, exclude: DEV_EXCLUDE() },
   data: { label: 'Data Analyst', tags: ['data analyst', 'sql', 'analytics'], title: /data|analyst|analytics|\bbi\b|insight/i },
   design: { label: 'UI/UX Designer', tags: ['product designer', 'ux', 'figma'], title: /design|\bux\b|\bui\b/i },
   marketing: { label: 'Digital Marketer', tags: ['digital marketing', 'seo', 'marketing'], title: /marketing|seo|growth|content|social|ppc|campaign|brand/i },
@@ -17,7 +17,7 @@ export const ROLES: Record<string, { label: string; tags: string[]; title: RegEx
 
 // Developer roles: drop management, sales and recruiting posts that only mention the tech stack.
 function DEV_EXCLUDE() {
-  return /\b(manager|director|head of|vp|sales|account executive|recruit|marketing|designer)\b/i
+  return /\b(manager|director|head of|vp|sales|account executive|recruit|marketing|designer|qa|test|devops|sre|data scientist|analyst)\b/i
 }
 
 export interface Job {
@@ -200,7 +200,7 @@ export async function getMarket(input: { role?: string; customRole?: string; job
   // Keep posts whose title actually fits the role, as long as enough remain.
   if (preset) {
     const fit = pool.filter((j) => preset.title.test(j.title) && !(preset.exclude && preset.exclude.test(j.title)))
-    if (fit.length >= 12) pool = fit
+    if (fit.length >= 5) pool = fit
   }
   const jobs = pool.slice(0, 40)
   if (jobs.length < 5)
