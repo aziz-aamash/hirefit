@@ -206,7 +206,8 @@ export default function Results({ market, analysis, stage }: { market: Market | 
             </div>
           </Card>
 
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className={`grid gap-6 ${analysis.format.length > 0 ? 'md:grid-cols-2' : ''}`}>
+            {analysis.format.length > 0 && (
             <Card title="Fix the format" sub="Things that hurt readability and applicant tracking systems">
               <ul className="space-y-3">
                 {analysis.format.map((f, i) => (
@@ -220,6 +221,7 @@ export default function Results({ market, analysis, stage }: { market: Market | 
                 ))}
               </ul>
             </Card>
+            )}
             <Card title="Learn next" sub="Missing skills worth adding, after you've actually learned them">
               <ul className="space-y-4">
                 {analysis.learn.map((l, i) => (
