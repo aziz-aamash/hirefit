@@ -142,6 +142,8 @@ export async function analyzeCv(input: {
     ],
     schema: SCHEMA,
     temperature: 0.25,
+    budgetMs: 56_000,
+    attemptMs: 30_000,
   })
   if (!result.isCv) throw new ApiError(422, "That file doesn't look like a CV. Please upload your CV or resume.")
 

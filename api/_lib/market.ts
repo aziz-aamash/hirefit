@@ -124,6 +124,9 @@ async function extractSkills(texts: string[], role: string) {
     schema: SKILLS_SCHEMA,
     temperature: 0.1,
     budgetMs: 45_000,
+    attemptMs: 15_000,
+    // A simple extraction task: the fast model first.
+    models: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'],
   })
   return out.skills || []
 }

@@ -31,7 +31,12 @@ export async function generateJson<T>(opts: {
   parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }>
   schema: object
   temperature?: number
+  /** Total time for all attempts. */
   budgetMs?: number
+  /** Longest a single attempt may run before we move on, unless it is the last chance. */
+  attemptMs?: number
+  /** Model order for this call; defaults to GEMINI_MODEL / MODELS. */
+  models?: string[]
 }): Promise<T> {
   const key = process.env.GEMINI_API_KEY
   if (!key) throw new ApiError(500, 'The server is missing GEMINI_API_KEY.')
@@ -46,14 +51,18 @@ export async function generateJson<T>(opts: {
     },
   })
 
-  // Each model gets two tries; then we move to the next model.
-  const attempts = MODELS.flatMap((m) => [m, m])
+  // Every model once, then every model again. A hung model can only hold one attempt.
+  const order = opts.models?.length ? opts.models : MODELS
+  const attempts = [...order, ...order]
+  const attemptCap = opts.attemptMs ?? 25_000
   let last = new ApiError(502, 'The AI is busy right now. Please try again in a minute.')
 
   for (let i = 0; i < attempts.length; i++) {
     const model = attempts[i]
     const left = deadline - Date.now()
     if (left < 4_000) break
+    // Give this attempt the rest of the time only if there is no room for another one after it.
+    const timeout = left - attemptCap < 8_000 ? left : attemptCap
     const started = Date.now()
     let res: Response
     try {
@@ -61,7 +70,7 @@ export async function generateJson<T>(opts: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body,
-        signal: AbortSignal.timeout(left),
+        signal: AbortSignal.timeout(timeout),
       })
     } catch (e) {
       console.error('[gemini]', model, 'request failed after', Date.now() - started, 'ms', e)
@@ -75,8 +84,7 @@ export async function generateJson<T>(opts: {
       console.error('[gemini] error', JSON.stringify(data).slice(0, 300))
       last = new ApiError(res.status === 429 ? 429 : 502, data?.error?.message || `AI request failed (${res.status})`)
       if (!retryable(res.status)) throw last
-      // Short pause before retrying the same model; none when switching models.
-      if (attempts[i + 1] === model) await sleep(1_200)
+      if (i + 1 >= order.length) await sleep(800) // second round: brief pause
       continue
     }
 
