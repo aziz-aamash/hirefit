@@ -123,6 +123,7 @@ async function extractSkills(texts: string[], role: string) {
     parts: [{ text: `Target role: ${role}\n\n${joined}` }],
     schema: SKILLS_SCHEMA,
     temperature: 0.1,
+    budgetMs: 45_000,
   })
   return out.skills || []
 }
